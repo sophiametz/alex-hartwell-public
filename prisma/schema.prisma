@@ -1,0 +1,56 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model EmailAccount {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  type         String   // "personal" | "professional"
+  accessToken   String
+  refreshToken  String
+  historyId     String?  // Gmail incremental sync cursor
+  sendingEmail  String?  // if set, replies are sent from this account instead
+  threads      Thread[]
+  createdAt    DateTime @default(now())
+}
+
+model Thread {
+  id        String       @id @default(cuid())
+  gmailId   String       @unique
+  accountId String
+  account   EmailAccount @relation(fields: [accountId], references: [id])
+  subject   String
+  from      String
+  summary       String?
+  category      String?      // "personal" | "professional" | "noise"
+  priority      String?      // "high" | "normal" | "low"
+  originalBody  String?      // original email body for quoting in replies
+  processedMessageIds String[] // Gmail message IDs already processed in this thread
+  actions   Action[]
+  createdAt DateTime     @default(now())
+}
+
+model Action {
+  id           String   @id @default(cuid())
+  threadId     String?  // null for compose (outbound) actions
+  thread       Thread?  @relation(fields: [threadId], references: [id])
+  type         String   // "draft_reply" | "compose" | "acknowledge"
+  status       String   @default("pending") // "pending"|"pending_meeting_type"|"approved"|"rejected"|"sent"
+  draftContent      String?
+  composeTo         String?  // compose: recipient email
+  composeSubject    String?  // compose: subject line
+  meetingType       String?  // "coffee" | "drink" | "call" — set for meeting scheduling
+  sendAs            String?  // "alex" | "self" — who sends the reply (default "alex" for professional)
+  telegramMessageId Int?     // Telegram message_id of the approval/meeting-type message sent to Sophia
+  whatsappSid       String?  // legacy field
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
